@@ -56,13 +56,16 @@ async def run_checks(settings, *, smoke_test: bool = False) -> None:
     await check_bot_api(settings)
     print('Telegram Bot API: OK')
 
-    from chatgpt_runtime import ChatGPTSubscriptionClient
+    from chatgpt_runtime import ChatGPTResponseError, ChatGPTSubscriptionClient, select_catalog_model
 
     client = ChatGPTSubscriptionClient(settings.CHATGPT_CREDENTIALS_FILE, settings.CHATGPT_MODEL)
     models = await asyncio.to_thread(client.list_models)
     if not models:
         raise PreflightError('ChatGPT account has no visible models')
-    selected_model = models[0]['slug'] if client.model.casefold() == 'auto' else client.model
+    try:
+        selected_model = select_catalog_model(client.model, models)
+    except ChatGPTResponseError as exc:
+        raise PreflightError(str(exc)) from exc
     if selected_model not in {item['slug'] for item in models}:
         raise PreflightError(f'Configured ChatGPT model is not visible: {selected_model}')
     print(f'ChatGPT OAuth/model catalog: OK ({selected_model})')

@@ -11,7 +11,7 @@ before installing OS-specific Docker packages.
 - Compose service/container: `bot` / `llmbot`.
 - Persistent host directory: `/data/srv/data/llmbot`, mounted at `/data`.
 - Timezone: `Europe/Moscow`.
-- Default for this recovery: `CHATGPT_MODEL=gpt-6.1-sol`, subject to a successful
+- Default for this recovery: `CHATGPT_MODEL=sol-latest`, subject to a successful
   account-specific model catalog check.
 - No incoming application port is required: the bot uses Telegram polling and
   outbound Telegram/OpenAI connections. SSH also transports the optional
@@ -79,7 +79,7 @@ Set:
 
 ```dotenv
 CHATGPT_CREDENTIALS_FILE=/data/chatgpt_credentials.json
-CHATGPT_MODEL=gpt-6.1-sol
+CHATGPT_MODEL=sol-latest
 ```
 
 Compose supplies the persistent session/database/log paths. Validate without
@@ -154,7 +154,10 @@ snapshot. Do not replace an existing new database without backing it up.
 The previous deployment restored three jobs, explicitly pinned to
 `gpt-6.1-sol`, on 2026-10-11. Exact per-job IDs, targets, queries, times, and
 `mark_as_read` values belong to the private runtime database, not this repository.
-Confirm them from recovered state. If no recent database can be recovered,
+When recovering those three jobs from the October backup, update their
+`requested_model` to `sol-latest` for the current deployment. Per-job model
+selections take precedence over `CHATGPT_MODEL`. Confirm the other fields
+from recovered state. If no recent database can be recovered,
 recreate jobs only after their queries and read-marking intent are confirmed.
 Do not silently substitute a March-era local database or infer permission to
 mark channels read.

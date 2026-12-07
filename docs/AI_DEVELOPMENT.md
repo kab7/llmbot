@@ -292,10 +292,12 @@ timestamp are saved together atomically.
 
 `CHATGPT_MODEL=auto` is the source default. Auto mode calls `GET /v1/models`,
 keeps entries with `visibility == "list"`, preserves server order, and caches the
-first slug for the process lifetime. `/models` shows the account-specific list.
-`/setmodel <slug|auto>` changes the process value and persists
-`CHATGPT_MODEL`. A natural-language `requested_model` is an exact slug used for
-the analysis call only; no provider aliases are recognized.
+first slug for the process lifetime. `sol-latest` reads the visible catalog
+before each inference and compares the numeric version components of
+`gpt-<version>-sol` releases. If the account has no such release, discovery
+fails. The client sends the resolved slug to Responses. `/models` shows the
+account-specific list. `/setmodel <slug|auto|sol-latest>` persists the selection
+in `CHATGPT_MODEL`. Requests and schedules can override that setting.
 
 ### Responses request
 
@@ -331,11 +333,11 @@ The processor prompt requires Russian, grounded output. A response validator
 rejects suspicious artifacts and unsupported dates. Date validation normalizes
 ISO-style year-first dates (including dates in source URLs), dotted day-first
 dates (`DD.MM.YYYY` and `DD.MM.YY` in the 2000s), and Russian day/month dates
-with an optional year. It recognizes the stated endpoints of shared-month
-ranges, not every intervening day. A full source date supports omitting its
-year, but a yearless source date never authorizes inventing a year. A date
-rejection uses the single validation repair turn to request a grounded rewrite;
-subsequent candidates still pass the same validator. Combined-folder calls also
+with an optional year. It recognizes shared-month range endpoints and pairs
+such as `9 и 23го декабря`, including hyphenated ordinal endings. A full source
+date supports omitting its year. A yearless source date supports only the stated
+day and month. The correction turn and final error identify unsupported dates.
+Every retry passes the same validator. Combined-folder calls also
 reject missing/invented source links and false claims that a supplied
 multi-source history contains only one source. The first repairable rejection
 adds a focused correction turn.
@@ -430,7 +432,7 @@ Use `env.example` as the variable inventory. Important path behavior:
 - `.env` updates always target `Path(".env")`, relative to the process working
   directory;
 - `CHATGPT_CREDENTIALS_FILE` points to the protected renewable OAuth session;
-- `CHATGPT_MODEL` is `auto` or one exact slug returned by `/models`;
+- `CHATGPT_MODEL` accepts `auto`, `sol-latest`, or an exact slug from `/models`;
 - `SESSION_NAME`, `SCHEDULES_FILE`, `LOG_FILE_PATH`, and
   `LLM_TRAFFIC_LOG_PATH` may be absolute or working-directory-relative;
 - Docker sets all mutable paths to `/data` and bind-mounts

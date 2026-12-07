@@ -163,7 +163,7 @@ PARSER_PROMPT = """Ты - детерминированный парсер ком
    "отметь/пометь как прочитанные", "mark as read", "read all", и т.п. Иначе false.
 7. requested_model:
    - если пользователь явно просит использовать конкретную модель
-     ("с помощью gpt-6.1-sol", "используй модель ...", "using model ..."),
+     ("с помощью sol-latest", "используй модель gpt-6.2-sol", "using model ..."),
      верни точный идентификатор модели строкой;
    - иначе null.
 
@@ -223,9 +223,9 @@ PARSER_PROMPT = """Ты - детерминированный парсер ком
 Ответ:
 {"target_type":"folder","target_name":"AI","folder_mode":null,"period_type":null,"period_value":null,"mark_as_read":false,"query":"суммаризируй папку AI раз в 3 дня в 19:30","requested_model":null,"recurrence_type":"interval_days","interval_days":3,"time":"19:30"}
 
-Пользователь: "суммаризируй папку AI с помощью gpt-6.1-sol"
+Пользователь: "суммаризируй папку AI с помощью sol-latest"
 Ответ:
-{"target_type":"folder","target_name":"AI","folder_mode":null,"period_type":null,"period_value":null,"mark_as_read":false,"query":"суммаризируй папку AI с помощью gpt-6.1-sol","requested_model":"gpt-6.1-sol","recurrence_type":null,"interval_days":null,"time":null}
+{"target_type":"folder","target_name":"AI","folder_mode":null,"period_type":null,"period_value":null,"mark_as_read":false,"query":"суммаризируй папку AI с помощью sol-latest","requested_model":"sol-latest","recurrence_type":null,"interval_days":null,"time":null}
 
 Пользователь: "каждое утро в 10:00 сделай одну сводку топ-10 новостей по каналам из папки news за вчера"
 Ответ:

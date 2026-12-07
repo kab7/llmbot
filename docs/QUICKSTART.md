@@ -86,7 +86,7 @@ Expected:
 - `/reset`
 - `/llmconfig`
 - `/models`
-- `/setmodel <slug|auto>`
+- `/setmodel <slug|auto|sol-latest>`
 - `/schedules`
 - `/delschedule <id>`
 

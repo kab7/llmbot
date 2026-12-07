@@ -104,7 +104,8 @@ def test_preflight_unauthorized_session_never_prompts_for_login(tmp_path, monkey
     assert calls[-1] == 'disconnect'
 
 
-def test_preflight_checks_visible_model_and_completed_smoke_response(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(('selection', 'expected'), [('auto', 'gpt-available'), ('sol-latest', 'gpt-6.2-sol')])
+def test_preflight_checks_visible_model_and_completed_smoke_response(tmp_path, monkeypatch, capsys, selection, expected):
     import chatgpt_runtime
 
     async def noop(_settings):
@@ -118,7 +119,7 @@ def test_preflight_checks_visible_model_and_completed_smoke_response(tmp_path, m
 
         def list_models(self):
             calls.append('models')
-            return [{'slug': 'gpt-available'}]
+            return [{'slug': 'gpt-available'}, {'slug': 'gpt-6.2-sol'}]
 
         def create_response(self, messages, *, requested_model, timeout):
             calls.append(requested_model)
@@ -128,12 +129,12 @@ def test_preflight_checks_visible_model_and_completed_smoke_response(tmp_path, m
     monkeypatch.setattr(deploy_check, 'check_bot_api', noop)
     monkeypatch.setattr(chatgpt_runtime, 'ChatGPTSubscriptionClient', ChatGPT)
     settings = SimpleNamespace(
-        get_config_issues=lambda: ([], []), CHATGPT_CREDENTIALS_FILE=str(tmp_path / 'credentials'), CHATGPT_MODEL='auto'
+        get_config_issues=lambda: ([], []), CHATGPT_CREDENTIALS_FILE=str(tmp_path / 'credentials'), CHATGPT_MODEL=selection
     )
 
     asyncio.run(deploy_check.run_checks(settings, smoke_test=True))
 
-    assert calls == ['models', 'gpt-available']
+    assert calls == ['models', expected]
     assert 'completed inference: OK' in capsys.readouterr().out
 
 

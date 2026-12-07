@@ -196,9 +196,8 @@ when evidence is missing.
 Используй модель gpt-specific для анализа чата Release за сутки
 ```
 
-The exact slug override affects only the analysis call. Parsing continues to use
-the configured `CHATGPT_MODEL`. The requested model gets three attempts. There
-are no provider aliases or fallback routes.
+An explicit slug or `sol-latest` overrides the model for that analysis. The
+parser uses the configured `CHATGPT_MODEL`. The analysis gets three attempts.
 
 ## Periodic schedules
 
@@ -256,6 +255,7 @@ Select a model:
 
 ```text
 /setmodel auto
+/setmodel sol-latest
 /setmodel <slug from /models>
 ```
 
@@ -287,7 +287,7 @@ has no runtime token command.
 /reset
 /llmconfig
 /models
-/setmodel <model|auto>
+/setmodel <model|auto|sol-latest>
 /schedules
 /delschedule <id>
 ```

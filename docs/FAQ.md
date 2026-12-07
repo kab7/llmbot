@@ -40,9 +40,10 @@ revoked, rerun `scripts/chatgpt_auth.py`, replace the deployed file, and restart
 ## Which model is used?
 
 `CHATGPT_MODEL=auto` selects the first visible model in the signed-in account's
-catalog. Use `/models`, `/setmodel <slug>`, or `/setmodel auto`. The catalog is
-account/workspace specific. Natural wording such as “используй модель <slug>”
-applies that exact slug to the analysis call only.
+catalog. Use `/setmodel sol-latest` to follow the highest numbered Sol release
+available to that account. The bot checks the catalog before each inference.
+Use `/models` and `/setmodel <slug>` to pin a specific version. An explicit
+selection in a request or a saved schedule takes precedence over this setting.
 
 ## Are subscription limits separate for the bot?
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -17,6 +18,7 @@ OPENAI_MODELS_URL = f"{OPENAI_API_BASE}/models"
 OPENAI_TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token"
 OPENAI_RESOURCE = OPENAI_API_BASE
 REQUIRED_PLAN_SCOPE = "chatgpt.tokens.use.direct"
+AUTOMATIC_MODEL_SELECTIONS = {"auto", "sol-latest"}
 
 
 class ChatGPTCredentialsError(RuntimeError):
@@ -198,6 +200,33 @@ def parse_responses_sse(lines: Iterable[str | bytes]) -> ChatGPTResponse:
         )
     model = str(completed_response.get("model") or "").strip()
     return ChatGPTResponse(content=content, model=model)
+
+
+def select_catalog_model(selection: str, models: list[dict[str, str]]) -> str:
+    """Resolve a local selection mode using the visible account catalog."""
+    mode = selection.casefold()
+    if mode == "auto":
+        if models:
+            return models[0]["slug"]
+        raise ChatGPTResponseError(
+            "Подписка не вернула ни одной доступной ChatGPT-модели",
+            code="no_available_models",
+        )
+    if mode == "sol-latest":
+        releases = []
+        for item in models:
+            slug = item["slug"]
+            match = re.fullmatch(r"gpt-([0-9]+(?:\.[0-9]+)*)-sol", slug)
+            if match:
+                version = tuple(int(part) for part in match[1].split("."))
+                releases.append((version, slug))
+        if not releases:
+            raise ChatGPTResponseError(
+                "В каталоге подписки нет доступной версии GPT Sol",
+                code="no_available_sol_models",
+            )
+        return max(releases)[1]
+    return selection
 
 
 class ChatGPTSubscriptionClient:
@@ -397,18 +426,15 @@ class ChatGPTSubscriptionClient:
 
     def resolve_model(self, requested_model: str | None = None) -> str:
         selected = self._normalize_model(requested_model or self.model)
-        if selected.casefold() != "auto":
+        mode = selected.casefold()
+        if mode not in AUTOMATIC_MODEL_SELECTIONS:
             return selected
-        if self._cached_auto_model:
+        if mode == "auto" and self._cached_auto_model:
             return self._cached_auto_model
-        models = self.list_models()
-        if not models:
-            raise ChatGPTResponseError(
-                "Подписка не вернула ни одной доступной ChatGPT-модели",
-                code="no_available_models",
-            )
-        self._cached_auto_model = models[0]["slug"]
-        return self._cached_auto_model
+        resolved = select_catalog_model(selected, self.list_models())
+        if mode == "auto":
+            self._cached_auto_model = resolved
+        return resolved
 
     def create_response(
         self,

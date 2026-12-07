@@ -67,7 +67,7 @@
     },
     "requested_model": {
       "type": ["string", "null"],
-      "description": "Persisted exact ChatGPT model slug for scheduled analysis; null uses CHATGPT_MODEL."
+      "description": "Model for this schedule. Accepts an exact ChatGPT slug, auto, or sol-latest. A null value uses CHATGPT_MODEL."
     },
     "mark_as_read": {
       "type": "boolean"

@@ -31,6 +31,7 @@ from apscheduler.jobstores.base import JobLookupError
 
 import config
 from chatgpt_runtime import (
+    AUTOMATIC_MODEL_SELECTIONS,
     OPENAI_RESPONSES_URL,
     ChatGPTCandidate,
     ChatGPTCredentialsError,
@@ -300,15 +301,17 @@ RU_MONTHS_GENITIVE = (
     "декабря",
 )
 RU_MONTH_NUMBERS = {name: number for number, name in enumerate(RU_MONTHS_GENITIVE, 1)}
-DATE_RANGE_START = r"(?:(\d{1,2})(?:[^\S\r\n]*[-–—][^\S\r\n]*|[^\S\r\n]+(?i:по)[^\S\r\n]+))?"
+HSPACE = r"[^\S\r\n]"
+DATE_RANGE_SEPARATOR = rf"{HSPACE}*[-–—]{HSPACE}*|{HSPACE}+по{HSPACE}+"
+RU_DAY = r"(\d{1,2})(?:[-‐‑]?го)?"
 RU_DATE_PATTERN = re.compile(
-    rf"\b{DATE_RANGE_START}(\d{{1,2}})(?:-го)?[^\S\r\n]+"
-    rf"({'|'.join(RU_MONTHS_GENITIVE)})\b(?:,?[^\S\r\n]+(20\d{{2}})\b)?",
+    rf"(?<!\w)(?<!\d[.,])(?:{RU_DAY}(?:{DATE_RANGE_SEPARATOR}|{HSPACE}+и{HSPACE}+))?"
+    rf"{RU_DAY}{HSPACE}+({'|'.join(RU_MONTHS_GENITIVE)})\b(?:,?{HSPACE}+(20\d{{2}})\b)?",
     flags=re.IGNORECASE,
 )
 ISO_DATE_PATTERN = re.compile(r"(?<!\d)(20\d{2})([-/])(\d{2})\2(\d{2})(?!\d)")
 DMY_DATE_PATTERN = re.compile(
-    rf"(?<![\w.]){DATE_RANGE_START}(\d{{1,2}})\.(\d{{1,2}})\."
+    rf"(?<![\w.])(?:(\d{{1,2}})(?:{DATE_RANGE_SEPARATOR}))?(\d{{1,2}})\.(\d{{1,2}})\."
     r"(20\d{2}|\d{2})(?:(?!\w|\.\d)|(?=г\.))",
     flags=re.IGNORECASE,
 )
@@ -703,7 +706,11 @@ def _analyze_summary_quality(
 
     extra_dates = _unsupported_calendar_dates(text, chat_history)
     if extra_dates:
-        issues.append(UNSUPPORTED_SUMMARY_DATES)
+        labels = sorted(
+            f"{day} {RU_MONTHS_GENITIVE[month - 1]}" + (f" {year}" if year else "")
+            for year, month, day in extra_dates
+        )
+        issues.append(f"{UNSUPPORTED_SUMMARY_DATES}: {', '.join(labels)}")
         score += len(extra_dates)
 
     return score, issues
@@ -798,7 +805,7 @@ def _build_analysis_query(query: Optional[str]) -> str:
 def _resolve_requested_model_override(
     user_message: str, parsed_model: Optional[str]
 ) -> Optional[str]:
-    """Return the parser's exact ChatGPT model slug without provider aliases."""
+    """Keep the explicit model selection for this analysis or schedule."""
     del user_message
     normalized = (parsed_model or "").strip()
     return normalized or None
@@ -1190,11 +1197,9 @@ def _call_llm_api_internal(
                     continue
 
             used_model = response.model or candidate.model
-            if used_model != candidate.model and candidate.model == "auto":
-                model_stats["successes"] += 1
+            model_stats["successes"] += 1
+            if used_model != candidate.model and candidate.model.casefold() in AUTOMATIC_MODEL_SELECTIONS:
                 stats[used_model] = stats.pop(candidate.model)
-            else:
-                model_stats["successes"] += 1
             llm_traffic_logger.info(
                 "LLM_RESULT id=%s model=%s url=%s content=%s",
                 request_id,
@@ -2679,7 +2684,7 @@ async def _process_chat_with_openai_result(
             score, issues = _analyze_summary_quality(content, chat_history)
             if score > 0:
                 reason = "; ".join(issues) or "подозрительное качество саммари"
-                if UNSUPPORTED_SUMMARY_DATES in issues:
+                if UNSUPPORTED_SUMMARY_DATES in reason:
                     citation_instruction = (
                         " Для каждого пункта скопируй точные ссылки из маркеров "
                         "[Оригинал](URL) в истории."
@@ -2926,7 +2931,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/delschedule <id> - удалить периодическую задачу\n\n"
         "/llmconfig - показать текущие LLM настройки\n"
         "/models - показать модели, доступные подписке ChatGPT\n"
-        "/setmodel <model|auto> - выбрать модель ChatGPT\n\n"
+        "/setmodel <model|auto|sol-latest> - выбрать модель ChatGPT\n\n"
         "ℹ️ OAuth-токены нельзя отправлять боту: авторизация выполняется "
         "локальным scripts/chatgpt_auth.py.\n\n"
         "**Примеры для чатов:**\n"
@@ -3026,10 +3031,11 @@ async def models_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 @admin_only
 async def setmodel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Set one ChatGPT model slug or automatic account-order selection."""
+    """Set an exact ChatGPT model or a catalog selection mode."""
     if not context.args:
         await update.message.reply_text(
             "Использование:\n"
+            "/setmodel sol-latest — последняя доступная версия Sol\n"
             "/setmodel auto\n"
             "/setmodel <slug из /models>\n\n"
             f"Текущая модель: {chatgpt_client.model}"

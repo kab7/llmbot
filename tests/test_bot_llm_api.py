@@ -57,17 +57,19 @@ def test_call_llm_api_success(monkeypatch):
     assert client.calls[0]["timeout"] == 20
 
 
-def test_call_llm_api_with_meta_uses_actual_model(monkeypatch):
+@pytest.mark.parametrize("selection", ["auto", "sol-latest"])
+def test_call_llm_api_with_meta_uses_actual_model(monkeypatch, selection):
     _set_chatgpt_client(
         monkeypatch,
         responses=[ChatGPTResponse("answer", "gpt-actual")],
-        model="auto",
+        model=selection,
     )
 
     result = bot.call_llm_api_with_meta([{"role": "user", "content": "hi"}])
 
     assert result["content"] == "answer"
     assert result["model"] == "gpt-actual"
+    assert result["stats"]["gpt-actual"]["successes"] == 1
     assert result["url"] == bot.OPENAI_RESPONSES_URL
     assert result["scope"] == "chatgpt_subscription"
 
@@ -586,6 +588,7 @@ def test_combined_summary_repairs_unsupported_date_without_losing_citations(monk
     assert retry[:2] == first
     assert retry[-2] == {"role": "assistant", "content": bad}
     assert bot.UNSUPPORTED_SUMMARY_DATES in retry[-1]["content"]
+    assert "12 ноября 2026" in retry[-1]["content"]
     assert "не добавляй год" in retry[-1]["content"]
     assert "[Оригинал](URL)" in retry[-1]["content"]
 
@@ -600,6 +603,7 @@ def test_unsupported_date_still_fails_if_model_ignores_repair(monkeypatch):
     ))
     assert not result["ok"]
     assert bot.UNSUPPORTED_SUMMARY_DATES in result["answer"]
+    assert "25 ноября 2026" in result["answer"]
     assert bad not in result["answer"]
     assert [len(call["messages"]) for call in client.calls] == [2, 4, 4]
 

@@ -400,6 +400,9 @@ def test_analyze_summary_quality_accepts_literal_russian_dates_from_history():
         ("Заявки 9–12.11.2026.", "Открытие 9 ноября, закрытие 12 ноября 2026."),
         ("Заявки с 9 по 12 ноября 2026.", "Окно заявок 9–12.11.2026."),
         ("Заявки до 9-го ноября.", "Заявки до 9 ноября."),
+        ("Встречи 9 и 23го декабря.", "Первая — 9 декабря, вторая — 23 декабря."),
+        ("Встречи 9‑го и 23-го декабря 2026.", "Встречи 09.12.2026 и 23.12.2026."),
+        ("Встречи 9 декабря и 23 декабря.", "Встречи 9 и 23го декабря."),
         ("Размещение 09.11.2026г.", "Размещение — 9 ноября 2026."),
         ("Отчёт 29 февраля 2028.", "Отчёт — 29 февраля."),
         ("Отчёт опубликован.", "Цена 96.52, купон 12.5%, версии 26.1.15 и v7.11.26."),
@@ -418,14 +421,17 @@ def test_summary_grounding_normalizes_equivalent_date_formats(source, summary):
         ("Расчёты 09.11.2026.", "Расчёты — 10 ноября."),
         ("Заявки 9–12 ноября.", "Заявки открываются 8–12 ноября."),
         ("Заявки 9–12 ноября.", "Размещение — 10 ноября."),
+        ("Встречи 9 и 23го декабря.", "Встреча — 23 декабря 2026."),
+        ("Встречи 9 и 23го декабря.", "Встречи 8 и 23 декабря."),
+        ("Версия 4.2 и 23го декабря выйдет обновление.", "Обновление 2 декабря."),
         ("В посте опечатка: 31 ноября 2026.", "Расчёты — 31 ноября 2026."),
     ],
 )
 def test_summary_grounding_rejects_unconfirmed_dates(source, summary):
     history = f"[2026-11-06 10:00:00] Invest: {source}"
-    assert bot._analyze_summary_quality(summary, history) == (
-        1, [bot.UNSUPPORTED_SUMMARY_DATES],
-    )
+    score, issues = bot._analyze_summary_quality(summary, history)
+    assert score == 1
+    assert len(issues) == 1 and issues[0].startswith(bot.UNSUPPORTED_SUMMARY_DATES)
 
 
 def test_combined_source_absence_claim_detection_is_high_precision():

@@ -109,7 +109,7 @@ Required startup variables:
 | `TELEGRAM_PHONE` | Phone number for Telethon login. |
 | `ADMIN_USER_ID` | Positive Telegram user ID allowed to use the bot. |
 | `CHATGPT_CREDENTIALS_FILE` | Protected Sign in with ChatGPT credential JSON path. |
-| `CHATGPT_MODEL` | `auto` or one exact slug returned by the account model catalog. |
+| `CHATGPT_MODEL` | `auto` for the first visible account model, `sol-latest` for the newest numbered Sol release, or an exact model slug. |
 
 The credential file is optional for process startup but required for parsing or
 analysis. Generate it on a browser-capable machine:

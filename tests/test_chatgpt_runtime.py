@@ -210,6 +210,49 @@ def test_auto_model_uses_first_visible_account_model(tmp_path):
     assert len(session.get_calls) == 1
 
 
+def test_sol_latest_uses_visible_numeric_releases_and_discovers_upgrades(tmp_path):
+    path = tmp_path / "credentials.json"
+    _write_credentials(path)
+    models = [
+        {"slug": "gpt-7-astra", "visibility": "list"},
+        {"slug": "gpt-6.1-sol", "visibility": "list"},
+        {"slug": "gpt-6-sol", "visibility": "list"},
+        {"slug": "gpt-6.2-sol", "visibility": "list"},
+        {"slug": "gpt-7-sol-preview", "visibility": "list"},
+        {"slug": "gpt-7-sol", "visibility": "hidden"},
+    ]
+    session = FakeSession(
+        gets=[
+            FakeResponse(payload={"models": models}),
+            FakeResponse(payload={"models": models + [{"slug": "gpt-6.10-sol", "visibility": "list"}]}),
+        ],
+        posts=[FakeResponse(lines=[
+            'data: {"type":"response.output_text.delta","delta":"OK"}',
+            'data: {"type":"response.completed","response":{}}',
+        ])],
+    )
+    client = runtime.ChatGPTSubscriptionClient(path, model="sol-latest", session=session)
+
+    response = client.create_response([{"role": "user", "content": "test"}])
+
+    assert response.model == session.post_calls[0][1]["json"]["model"] == "gpt-6.2-sol"
+    assert client.resolve_model() == "gpt-6.10-sol"
+    assert client.resolve_model("gpt-6.1-sol") == "gpt-6.1-sol"
+
+
+def test_sol_latest_reports_an_unavailable_family_without_sending_inference(tmp_path):
+    path = tmp_path / "credentials.json"
+    _write_credentials(path)
+    session = FakeSession(gets=[FakeResponse(payload={
+        "models": [{"slug": "gpt-7-astra", "visibility": "list"}],
+    })])
+    client = runtime.ChatGPTSubscriptionClient(path, model="auto", session=session)
+
+    with pytest.raises(runtime.ChatGPTResponseError, match="Sol"):
+        client.create_response([{"role": "user", "content": "test"}], requested_model="sol-latest")
+    assert not session.post_calls
+
+
 def test_create_response_uses_oauth_responses_contract(tmp_path):
     path = tmp_path / "credentials.json"
     _write_credentials(path)

@@ -46,7 +46,7 @@
     },
     "requested_model": {
       "type": ["string", "null"],
-      "description": "Exact ChatGPT model slug for this analysis only; null uses CHATGPT_MODEL."
+      "description": "Model for this analysis. Accepts an exact ChatGPT slug, auto, or sol-latest. A null value uses CHATGPT_MODEL."
     },
     "recurrence_type": {
       "type": ["string", "null"],

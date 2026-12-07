@@ -119,7 +119,7 @@ copy the resulting session only over a trusted channel.
 | `/reset` | Clear in-memory context. |
 | `/llmconfig` | Show the fixed Responses endpoint, model, credential path, and OAuth status. |
 | `/models` | List visible models for the signed-in ChatGPT account. |
-| `/setmodel <slug\|auto>` | Select one model or account-order auto selection; persists to `.env`. |
+| `/setmodel <slug\|auto\|sol-latest>` | Save an exact model, the account default, or the latest available Sol. |
 | `/schedules` | List persisted periodic jobs. |
 | `/delschedule <id>` | Delete a persisted job. |
 
@@ -171,6 +171,9 @@ reused until restart or `/reset`.
 
 - `CHATGPT_MODEL=auto` selects the first visible slug returned by the signed-in
   account's `/v1/models` catalog.
+- `CHATGPT_MODEL=sol-latest` checks the same catalog before each inference and
+  selects the highest numbered Sol release. Scheduled overrides also accept
+  `sol-latest`. Replies show the model that produced the answer.
 - Each inference uses `POST https://api.openai.com/v1/responses` with
   `store=false` and `stream=true`.
 - System content is sent as `instructions`; user/assistant history is supplied
